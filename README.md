@@ -309,7 +309,7 @@ The project includes automated tests covering:
 
 ### Verified Test Results
 
-- **Local automated tests:** 14 passed, 0 failed.
+- **Focused local automated tests:** Order confirmation, rejection, cancellation, MCP tools, and previously verified safety and authentication scenarios passed.
 - **Live MCP verification:** Passed.
 - **Live MCP tools:** All 10 tools successfully discovered.
 - **Frontend deployment:** Public application accessibility verified.
@@ -331,7 +331,18 @@ Build the frontend:
 npm --prefix frontend run build
 ```
 
-The official competition intent evaluation dataset contains 40 intents. Some evaluation checks require manual verification against actual backend, menu, cart, and tool results. Temporary Gemini API availability and quota errors may also affect AI evaluation runs.
+The official competition intent evaluation dataset contains 40 intents. The full M6 evaluation requiring at least 25 intents has not been completed. Some evaluation checks require manual verification against actual backend, menu, cart, and tool results.
+
+### Chat Metrics
+
+The chat API returns request-level metrics:
+- MCP tool call count.
+- Successful Gemini request count.
+- Gemini input, output, and total token usage when available.
+- Chat request latency in milliseconds.
+- API cost is currently not calculated (`cost_usd` is null); no unverified pricing estimate is reported.
+
+These metrics are maintained in memory for the current chat request.
 
 ## AI Usage
 
@@ -368,7 +379,7 @@ The main application workflow has been implemented and deployed.
 
 The public frontend and backend are hosted separately, and the MCP server is publicly accessible.
 
-The 10 MCP tools have been verified through a live MCP connection. Local automated tests have passed, including authentication, user isolation, dietary safeguards, cart management, order preview, placement, tracking, and cancellation.
+The 10 MCP tools have been verified through a live MCP connection. Focused local tests and live frontend, backend, chat, and metrics checks have passed. The full M6 25-intent evaluation remains incomplete.
 
 ## License
 
