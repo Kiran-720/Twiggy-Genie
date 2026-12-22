@@ -2,21 +2,29 @@
 
 **Order food from any AI assistant, over MCP.**
 
-Twiggy Genie is an AI-powered food ordering platform that enables users to discover restaurants, explore menus, manage carts, and place confirmed orders through natural-language conversations. It uses Google Gemini and the Model Context Protocol (MCP) to make food-ordering capabilities accessible to MCP-compatible AI assistants.
+Twiggy Genie is an AI-powered food ordering platform that allows users to discover restaurants, explore menus, manage carts, and place confirmed orders through natural-language conversations. Powered by Google Gemini and the Model Context Protocol (MCP), it makes food-ordering functionality accessible through a web application and MCP-compatible AI assistants.
 
-## Features
+## Live Application
+
+- **Frontend:** https://twiggy-genie-ochre.vercel.app/
+- **Backend:** https://twiggy-genie-gji4.onrender.com
+- **MCP Endpoint:** https://twiggy-genie-mcp-oy17.onrender.com/mcp
+- **GitHub Repository:** https://github.com/Kiran-720/Twiggy-Genie
+
+## Key Features
 
 - **AI Food Assistant:** Understands natural-language food requests using Google Gemini.
-- **Restaurant Discovery:** Search restaurants by city, cuisine, dietary preference, rating, and other filters.
-- **Personalized Food Preferences:** Supports vegetarian, Jain, eggetarian, and non-vegetarian preferences, along with allergen information.
-- **Menu Discovery:** Retrieves restaurant menus while considering user preferences.
-- **Cart Management:** Add dishes, view cart contents, and update item quantities.
-- **Order Preview:** Review cart contents and totals before placing an order.
-- **Order Confirmation:** Requires explicit confirmation before placing orders, including additional confirmation for high-value orders.
+- **Restaurant Discovery:** Search restaurants using city, cuisine, dietary preferences, and other filters.
+- **Personalized Preferences:** Supports vegetarian, Jain, eggetarian, and non-vegetarian preferences, along with registered allergen information.
+- **Menu Discovery:** Retrieve restaurant menus and explore available dishes.
+- **Cart Management:** Add dishes, view cart contents, and update quantities.
+- **Order Preview:** Review items, quantities, and totals before placing an order.
+- **Order Confirmation:** Requires explicit user confirmation before order placement, with additional confirmation for high-value orders.
 - **Order Tracking:** Retrieve order status.
-- **Order Cancellation:** Cancel orders when their current status allows it.
-- **MCP Integration:** Exposes food-ordering functionality through 10 MCP tools.
-- **User Isolation:** Authenticated users access their own data and orders.
+- **Order Cancellation:** Cancel eligible orders according to their current status.
+- **MCP Integration:** Exposes food discovery and ordering operations through 10 MCP tools.
+- **User Isolation:** Authenticated users can access only their own data and orders.
+- **Safety Guardrails:** Includes dietary compatibility checks, allergen validation, and prompt-injection handling.
 
 ## Technology Stack
 
@@ -27,7 +35,8 @@ Twiggy Genie is an AI-powered food ordering platform that enables users to disco
 | AI Model | Google Gemini |
 | AI Agent | Python, Google GenAI SDK |
 | Tool Integration | Model Context Protocol (MCP) |
-| Database | SQLite, SQLAlchemy |
+| Local Database | SQLite, SQLAlchemy |
+| Deployed Database | Neon PostgreSQL |
 | HTTP Communication | HTTPX |
 | Validation | Pydantic |
 | Testing | Python test modules |
@@ -36,7 +45,7 @@ Twiggy Genie is an AI-powered food ordering platform that enables users to disco
 
 Twiggy Genie consists of four primary components:
 
-1. **React Frontend:** Collects user preferences and displays the chat interface, messages, and cart.
+1. **React Frontend:** Collects user preferences and provides the chat interface, messages, and cart.
 2. **AI Agent:** Interprets natural-language requests and coordinates MCP tool calls.
 3. **MCP Server:** Exposes restaurant discovery, menu, cart, and order operations as MCP tools.
 4. **FastAPI Backend:** Handles authentication, business rules, database operations, and order processing.
@@ -51,7 +60,7 @@ flowchart TD
     A --> G[Google Gemini]
     A --> M[MCP Server]
     M --> B
-    B --> D[(SQLite Database)]
+    B --> D[(Database)]
 ```
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for detailed architecture, database design, order flow, and engineering decisions.
@@ -90,7 +99,6 @@ Twiggy-Genie/
 │   └── test_*.py
 │
 ├── data/
-│
 ├── requirements.txt
 ├── .env.example
 ├── .gitignore
@@ -107,14 +115,14 @@ Twiggy-Genie/
 - Google Gemini API key
 - Git
 
-### 1. Clone the repository
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/Kiran-720/Twiggy-Genie.git
 cd Twiggy-Genie
 ```
 
-### 2. Create a Python virtual environment
+### 2. Create a Python Virtual Environment
 
 Windows PowerShell:
 
@@ -123,17 +131,15 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 ```
 
-### 3. Install Python dependencies
+### 3. Install Python Dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 4. Configure environment variables
+### 4. Configure Environment Variables
 
 Create a `.env` file in the project root using `.env.example` as a template.
-
-Configure the following variables:
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key_here
@@ -143,13 +149,11 @@ MCP_URL=http://127.0.0.1:8001/mcp
 DATASET_DIR=./data
 ```
 
-Never commit your actual `.env` file or API key.
+Never commit your actual `.env` file or API keys.
 
-### 5. Configure the dataset
+### 5. Configure the Dataset
 
-The application uses the Twiggy Genie restaurant and dish dataset.
-
-Obtain the dataset through the competition-provided materials and place the required JSON files in the configured dataset directory:
+Obtain the restaurant and dish dataset through the competition-provided materials and place the required JSON files in the configured dataset directory.
 
 ```text
 data/
@@ -157,23 +161,19 @@ data/
 └── dishes.json
 ```
 
-Alternatively, set `DATASET_DIR` in `.env` to the directory containing the dataset files.
+Alternatively, configure `DATASET_DIR` to point to the directory containing the dataset files.
 
-**Note:** The dataset is not included in this repository. Dataset redistribution is subject to the competition's terms and permissions.
+**Note:** The dataset is not included in this repository. Redistribution is subject to competition terms and permissions.
 
-### 6. Initialize the database
+### 6. Initialize the Database
 
-After configuring the dataset, run:
+After configuring the dataset:
 
 ```bash
 python -m backend.import_dataset
 ```
 
-This imports restaurant and dish records into the application's SQLite database.
-
-### 7. Start the backend
-
-Open a terminal at the project root:
+### 7. Start the Backend
 
 ```powershell
 uvicorn backend.main:app --reload --port 8000
@@ -185,9 +185,9 @@ Backend address:
 http://127.0.0.1:8000
 ```
 
-### 8. Start the MCP server
+### 8. Start the MCP Server
 
-Open another terminal at the project root:
+Open another terminal:
 
 ```powershell
 python -m mcp_server.server
@@ -199,7 +199,7 @@ MCP endpoint:
 http://127.0.0.1:8001/mcp
 ```
 
-### 9. Start the frontend
+### 9. Start the Frontend
 
 Open another terminal:
 
@@ -209,7 +209,7 @@ npm install
 npm run dev
 ```
 
-Open the local Vite address shown in the terminal, normally:
+Open the local Vite address, normally:
 
 ```text
 http://localhost:5173
@@ -217,7 +217,7 @@ http://localhost:5173
 
 ## MCP Tools
 
-Twiggy Genie exposes the following 10 MCP tools:
+Twiggy Genie exposes 10 MCP tools:
 
 | Tool | Purpose |
 |---|---|
@@ -241,7 +241,7 @@ The FastAPI backend provides REST API operations including:
 | GET | `/health` | Health check |
 | POST | `/api/eval/token` | Create an authenticated user token |
 | GET | `/api/restaurants/search` | Search restaurants |
-| GET | `/api/restaurants/{restaurant_id}/menu` | Retrieve a menu |
+| GET | `/api/restaurants/{restaurant_id}/menu` | Retrieve a restaurant menu |
 | POST | `/api/cart/add` | Add a cart item |
 | GET | `/api/cart` | View the cart |
 | POST | `/api/orders/preview` | Preview an order |
@@ -249,7 +249,7 @@ The FastAPI backend provides REST API operations including:
 | GET | `/api/orders/{order_id}` | Track an order |
 | POST | `/api/orders/{order_id}/cancel` | Cancel an order |
 
-The conversational endpoint is:
+Conversational endpoint:
 
 ```text
 POST /api/chat
@@ -257,23 +257,25 @@ POST /api/chat
 
 ## Database Design
 
-The application uses SQLite with SQLAlchemy ORM.
+The application uses SQLAlchemy ORM.
+
+The local development environment uses SQLite, while the deployed backend uses Neon PostgreSQL.
 
 Main entities:
 
 - **User:** Stores user token, dietary preference, allergens, city, and budget.
-- **Restaurant:** Stores restaurant details, cuisine, location, and availability information.
+- **Restaurant:** Stores restaurant details, cuisine, location, and availability.
 - **Dish:** Stores menu items, dietary information, allergens, prices, and preparation time.
 - **Cart:** Stores user shopping carts.
 - **CartItem:** Stores cart items and quantities.
-- **Order:** Stores order confirmation, status, amount, and timestamps.
+- **Order:** Stores confirmation, status, amount, and timestamps.
 - **OrderItem:** Stores purchased dish details and price snapshots.
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for entity relationships.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the entity relationships and database design.
 
-## Testing
+## Testing and Verification
 
-The project includes tests covering:
+The project includes automated tests covering:
 
 - MCP authentication and tool schemas.
 - User data isolation.
@@ -285,6 +287,14 @@ The project includes tests covering:
 - Order cancellation and tracking.
 - Prompt-injection handling.
 
+### Verified Test Results
+
+- **Local automated tests:** 14 passed, 0 failed.
+- **Live MCP verification:** Passed.
+- **Live MCP tools:** All 10 tools successfully discovered.
+- **Frontend deployment:** Public application accessibility verified.
+- **Order cancellation:** Successfully verified against the deployed application.
+
 Run individual test modules from the project root:
 
 ```bash
@@ -294,47 +304,51 @@ python -m tests.test_mcp_schemas
 python -m tests.test_mcp_cancel_order
 ```
 
-A frontend production build has also been verified using:
+Build the frontend:
 
 ```bash
 npm --prefix frontend run build
 ```
 
-The official intent evaluation suite contains 40 intents. Complete evaluation and deployment verification remain separate tasks. Some recorded AI evaluation attempts encountered temporary Gemini API availability or quota errors.
+The official competition intent evaluation dataset contains 40 intents. Some evaluation checks require manual verification against actual backend, menu, cart, and tool results. Temporary Gemini API availability and quota errors may also affect AI evaluation runs.
 
 ## AI Usage
 
 Google Gemini is used to interpret natural-language requests and support conversational food discovery and ordering.
 
-The AI agent coordinates available MCP tools rather than directly implementing database operations. The backend remains responsible for authentication, dietary checks, cart operations, order validation, and order state changes.
+The AI agent coordinates available MCP tools instead of directly implementing database operations.
 
-AI-assisted development tools were also used during implementation, debugging, and documentation.
+Backend services remain responsible for authentication, dietary checks, allergen validation, cart operations, order validation, and order state changes.
+
+AI-assisted development tools were also used during implementation, debugging, testing, and documentation.
+
+## Security and Guardrails
+
+- Authenticated user operations.
+- User data and order isolation.
+- Explicit confirmation before order placement.
+- Additional confirmation for high-value orders.
+- Backend dietary and allergen validation.
+- Protection against unsafe recommendations involving registered allergens.
+- Restaurant descriptions treated as untrusted external data.
+- API keys and local database files excluded from version control.
 
 ## Current Limitations
 
-- A valid Gemini API key and available API quota are required for AI conversations.
+- AI conversations require a valid Gemini API key and available API quota.
 - The competition dataset must be obtained separately.
-- The current development database uses SQLite.
 - The latest-order shortcut in the agent is maintained in memory and resets when the agent process restarts. Explicit order IDs can be used instead.
-- Public deployment, production configuration, and complete live-link verification are still pending.
-
-## Security Notes
-
-- User operations use authenticated tokens.
-- User data and orders are isolated by authentication.
-- Order placement requires confirmation.
-- Dietary and allergen compatibility is checked by the backend.
-- Restaurant descriptions are treated as untrusted data.
-- API keys and local database files must not be committed.
+- The official intent evaluation suite requires additional manual verification for checks that cannot be established from response text alone.
+- The application is a competition prototype and has not been independently audited for production-scale security or reliability.
 
 ## Project Status
 
-Local backend, MCP server, and frontend development have been implemented.
+The main application workflow has been implemented and deployed.
 
-The frontend production build and several backend and MCP safety, authentication, cart, and order tests have passed.
+The public frontend and backend are hosted separately, and the MCP server is publicly accessible.
 
-Deployment, complete competition evaluation, and final submission verification remain outstanding.
+The 10 MCP tools have been verified through a live MCP connection. Local automated tests have passed, including authentication, user isolation, dietary safeguards, cart management, order preview, placement, tracking, and cancellation.
 
 ## License
 
-No open-source license has been assigned yet. All rights are reserved by the project owner.
+No open-source license has been assigned. All rights are reserved by the project owner.
