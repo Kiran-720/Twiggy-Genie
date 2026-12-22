@@ -11,6 +11,20 @@ Twiggy Genie is an AI-powered food ordering platform that allows users to discov
 - **MCP Endpoint:** https://twiggy-genie-mcp-oy17.onrender.com/mcp
 - **GitHub Repository:** https://github.com/Kiran-720/Twiggy-Genie
 
+## Evaluator Access
+
+The live application supports self-service profile creation. Evaluators do not need predefined demo credentials.
+
+1. Open the [Twiggy Genie Live Application](https://twiggy-genie-ochre.vercel.app/).
+2. Create a food profile by selecting your city, dietary preference, and budget.
+3. Once your profile is connected, start chatting with the AI food assistant.
+4. Ask for restaurants, cuisines, or dishes matching your preferences.
+5. Explore available menus and add dishes to your cart.
+6. Preview your order and review the items and total.
+7. Confirm the order before placing it.
+
+**Note:** Orders require user confirmation. Dietary preferences and allergen safeguards are applied during food discovery and ordering.
+
 ## Key Features
 
 - **AI Food Assistant:** Understands natural-language food requests using Google Gemini.
@@ -149,7 +163,13 @@ MCP_URL=http://127.0.0.1:8001/mcp
 DATASET_DIR=./data
 ```
 
-Never commit your actual `.env` file or API keys.
+For the frontend, create `frontend/.env` using `frontend/.env.example`:
+
+```env
+VITE_API_URL=http://127.0.0.1:8000
+```
+
+Never commit your actual `.env` files or API keys.
 
 ### 5. Configure the Dataset
 
@@ -293,6 +313,7 @@ The project includes automated tests covering:
 - **Live MCP verification:** Passed.
 - **Live MCP tools:** All 10 tools successfully discovered.
 - **Frontend deployment:** Public application accessibility verified.
+- **Incognito access:** Live application opened successfully without signing in.
 - **Order cancellation:** Successfully verified against the deployed application.
 
 Run individual test modules from the project root:
