@@ -1,610 +1,368 @@
-\# Twiggy Genie — System Architecture
+# Twiggy Genie — System Architecture
 
+## 1. Overview
 
+Twiggy Genie is an AI-powered food-ordering application that enables users to discover restaurants, explore menus, manage carts, preview orders, place confirmed orders, and track or cancel orders.
 
-\## 1. Overview
+The system combines:
 
+- React frontend
+- FastAPI backend
+- Gemini-powered AI agent
+- Model Context Protocol (MCP) server
+- SQLAlchemy database layer
 
+The Model Context Protocol exposes food-ordering operations as reusable tools that MCP-compatible AI assistants can discover and invoke.
 
-Twiggy Genie is an AI-powered food-ordering application that allows users to discover restaurants, explore menus, manage carts, preview orders, place orders, and track or cancel orders.
+**Live deployment:**
+- Frontend: https://twiggy-genie-ochre.vercel.app/
+- Backend: https://twiggy-genie-gji4.onrender.com
+- MCP endpoint: https://twiggy-genie-mcp-oy17.onrender.com/mcp
+- GitHub: https://github.com/Kiran-720/Twiggy-Genie
 
-
-
-The system uses a React frontend, FastAPI backend, an MCP server, and a Gemini-powered AI agent.
-
-
-
-The Model Context Protocol (MCP) exposes food-ordering operations as tools that an AI assistant can discover and invoke.
-
-
-
-\## 2. Architecture Diagram
-
-
+## 2. Architecture Diagram
 
 ```mermaid
-
 flowchart TD
+    U[User] --> F[React Frontend]
+    F -->|HTTP REST API| B[FastAPI Backend]
+    B --> A[AI Agent]
+    A -->|Language understanding| G[Google Gemini]
+    A -->|MCP Client| M[MCP Server]
+    M -->|HTTP requests| B
+    B --> D[(Database)]
 
-&#x20;   U\[User] --> F\[React Frontend]
+    subgraph Frontend Layer
+        F
+    end
 
-&#x20;   F -->|HTTP REST API| B\[FastAPI Backend]
+    subgraph AI Layer
+        A
+        G
+    end
 
-&#x20;   F -->|Chat request| B
+    subgraph MCP Layer
+        M
+    end
 
-&#x20;   B --> A\[AI Agent]
-
-&#x20;   A -->|Gemini API| G\[Google Gemini]
-
-&#x20;   A -->|MCP Client| M\[MCP Server]
-
-&#x20;   M -->|HTTP requests| B
-
-&#x20;   B --> D\[(SQLite Database)]
-
-
-
-&#x20;   subgraph Frontend
-
-&#x20;       F
-
-&#x20;   end
-
-
-
-&#x20;   subgraph AI Layer
-
-&#x20;       A
-
-&#x20;       G
-
-&#x20;   end
-
-
-
-&#x20;   subgraph MCP Layer
-
-&#x20;       M
-
-&#x20;   end
-
-
-
-&#x20;   subgraph Backend Layer
-
-&#x20;       B
-
-&#x20;       D
-
-&#x20;   end
-
+    subgraph Backend Layer
+        B
+        D
+    end
 ```
 
+The frontend communicates with the backend through REST APIs. The backend coordinates conversational requests with the AI agent. The agent uses Gemini for language understanding and invokes MCP tools when application operations are required.
 
+The MCP server communicates with backend APIs to execute food-ordering operations.
 
-\## 3. Technology Stack
-
-
+## 3. Technology Stack
 
 | Layer | Technology |
-
 |---|---|
-
 | Frontend | React, Vite, JavaScript, CSS |
-
 | Backend | Python, FastAPI |
-
-| AI model | Google Gemini |
-
-| Agent integration | Google GenAI SDK |
-
-| Tool integration | Model Context Protocol (MCP) |
-
-| Database | SQLite |
-
+| AI Model | Google Gemini |
+| Agent Integration | Google GenAI SDK |
+| Tool Integration | Model Context Protocol (MCP) |
+| Local Database | SQLite |
+| Deployed Database | Neon PostgreSQL |
 | ORM | SQLAlchemy |
-
 | Validation | Pydantic |
-
-| HTTP communication | HTTPX |
-
+| HTTP Communication | HTTPX |
 | Testing | Python test modules |
+| Frontend Hosting | Vercel |
+| Backend and MCP Hosting | Render |
 
+## 4. Main Components
 
+### 4.1 React Frontend
 
-\## 4. Main Components
-
-
-
-\### 4.1 React Frontend
-
-
-
-Location: `frontend/`
-
-
+**Location:** `frontend/`
 
 Responsibilities:
 
-
-
-\- Collect user preferences such as city, dietary preference, allergens, and budget.
-
-\- Provide a conversational chat interface.
-
-\- Display restaurant and food-ordering responses.
-
-\- Display and manage cart information.
-
-\- Allow users to preview orders before confirmation.
-
-
+- Collect user preferences such as city, dietary preference, allergens, and budget.
+- Provide a conversational chat interface.
+- Display restaurant and dish recommendations.
+- Display and manage cart information.
+- Allow users to preview orders before confirmation.
+- Display order-related responses.
 
 The frontend communicates with the backend using HTTP API requests.
 
+The backend URL is configurable through `VITE_API_URL`.
 
+### 4.2 FastAPI Backend
 
-The backend URL is configurable through `VITE\_API\_URL`.
-
-
-
-\### 4.2 FastAPI Backend
-
-
-
-Location: `backend/`
-
-
+**Location:** `backend/`
 
 Responsibilities:
 
+- Manage user profiles and authentication tokens.
+- Retrieve restaurant and dish information.
+- Enforce dietary preferences and ordering restrictions.
+- Manage shopping carts and item quantities.
+- Generate order previews.
+- Process confirmed orders.
+- Track order status and handle eligible cancellations.
+- Communicate with the database.
 
+The backend is the main application layer and enforces business rules independently of AI-generated responses.
 
-\- Manage user profiles and authentication tokens.
+### 4.3 AI Agent
 
-\- Retrieve restaurant and dish information.
-
-\- Enforce food preferences and ordering restrictions.
-
-\- Manage shopping carts and quantities.
-
-\- Create order previews and process confirmed orders.
-
-\- Track order status and handle cancellation.
-
-\- Communicate with the SQLite database.
-
-
-
-The backend is the main application layer and handles business rules independently of the AI model.
-
-
-
-\### 4.3 AI Agent
-
-
-
-Location: `agent/`
-
-
+**Location:** `agent/`
 
 Responsibilities:
 
+- Understand natural-language food-ordering requests.
+- Identify user intent and relevant constraints.
+- Maintain conversational context.
+- Select appropriate MCP tools.
+- Ask for clarification when required.
+- Explain restaurant, menu, cart, and order information.
+- Require confirmation before placing orders.
+- Handle order cancellation requests.
 
+The agent uses Google Gemini for language understanding and MCP tools to interact with application functionality.
 
-\- Understand natural-language food-ordering requests.
+Order placement and cancellation follow application-controlled workflows rather than unrestricted model actions.
 
-\- Identify user intent and relevant constraints.
+### 4.4 MCP Server
 
-\- Maintain conversational context.
+**Location:** `mcp_server/`
 
-\- Select appropriate MCP tools.
+The MCP server exposes food-ordering functionality through ten tools.
 
-\- Ask for clarification when required.
-
-\- Explain restaurant, menu, cart, and order information.
-
-\- Require confirmation before placing orders.
-
-\- Handle order cancellation requests.
-
-
-
-The agent uses Google Gemini for language understanding and MCP tools to interact with the application.
-
-
-
-Order placement and cancellation are handled through application-controlled workflows rather than unrestricted model actions.
-
-
-
-\### 4.4 MCP Server
-
-
-
-Location: `mcp\_server/`
-
-
-
-The MCP server exposes the food-ordering backend through ten tools.
-
-
-
-| MCP tool | Responsibility |
-
+| MCP Tool | Responsibility |
 |---|---|
+| `search_restaurants` | Search available restaurants |
+| `get_menu` | Retrieve restaurant menus |
+| `add_to_cart` | Add dishes to a cart |
+| `update_cart_item` | Update cart quantities |
+| `view_cart` | Retrieve cart contents |
+| `preview_order` | Generate an order preview |
+| `place_order` | Place a confirmed order |
+| `reject_order` | Reject a pending order preview |
+| `track_order` | Retrieve order status |
+| `cancel_order` | Cancel an eligible order |
 
-| `search\_restaurants` | Search available restaurants |
+The MCP server communicates with the FastAPI backend through HTTP requests.
 
-| `get\_menu` | Retrieve restaurant menus |
+Its backend URL is configurable using `BACKEND_URL`.
 
-| `add\_to\_cart` | Add dishes to a cart |
+## 5. Order Flow
 
-| `update\_cart\_item` | Update cart quantities |
-
-| `view\_cart` | Retrieve cart contents |
-
-| `preview\_order` | Generate an order preview |
-
-| `place\_order` | Place a confirmed order |
-
-| `reject\_order` | Reject a pending order |
-
-| `track\_order` | Retrieve order status |
-
-| `cancel\_order` | Cancel an eligible order |
-
-
-
-The MCP server communicates with the FastAPI backend through HTTP requests. Its backend URL is configurable using `BACKEND\_URL`.
-
-
-
-\## 5. Order Flow
-
-
+The following sequence describes a typical food-ordering interaction.
 
 ```mermaid
-
 sequenceDiagram
+    participant User
+    participant Frontend
+    participant Backend
+    participant Agent
+    participant Gemini
+    participant MCP
+    participant DB
 
-&#x20;   participant User
+    User->>Frontend: Enter food request
+    Frontend->>Backend: POST /api/chat
+    Backend->>Agent: Process request
+    Agent->>Gemini: Understand intent
+    Gemini-->>Agent: Language response
+    Agent->>MCP: Invoke required tool
+    MCP->>Backend: Backend API request
+    Backend->>DB: Read or update data
+    DB-->>Backend: Return result
+    Backend-->>MCP: Tool result
+    MCP-->>Agent: Tool response
+    Agent-->>Backend: Conversational response
+    Backend-->>Frontend: Chat response
+    Frontend-->>User: Display result
 
-&#x20;   participant Frontend
-
-&#x20;   participant Agent
-
-&#x20;   participant Gemini
-
-&#x20;   participant MCP
-
-&#x20;   participant Backend
-
-&#x20;   participant DB
-
-
-
-&#x20;   User->>Frontend: Enter food request
-
-&#x20;   Frontend->>Backend: POST /api/chat
-
-&#x20;   Backend->>Agent: Process request
-
-&#x20;   Agent->>Gemini: Understand intent
-
-&#x20;   Gemini-->>Agent: Intent and response
-
-&#x20;   Agent->>MCP: Invoke required tool
-
-&#x20;   MCP->>Backend: Backend API request
-
-&#x20;   Backend->>DB: Read or update data
-
-&#x20;   DB-->>Backend: Result
-
-&#x20;   Backend-->>MCP: Tool result
-
-&#x20;   MCP-->>Agent: Tool response
-
-&#x20;   Agent-->>Backend: Conversational response
-
-&#x20;   Backend-->>Frontend: Chat response
-
-&#x20;   Frontend-->>User: Display result
-
-
-
-&#x20;   User->>Frontend: Confirm order
-
-&#x20;   Frontend->>Backend: Confirmation request
-
-&#x20;   Backend->>Agent: Process confirmation
-
-&#x20;   Agent->>MCP: Invoke place\_order
-
-&#x20;   MCP->>Backend: Place confirmed order
-
-&#x20;   Backend->>DB: Save order
-
-&#x20;   DB-->>Backend: Order created
-
-&#x20;   Backend-->>Frontend: Order result
-
-&#x20;   Frontend-->>User: Display order status
-
+    User->>Frontend: Confirm order
+    Frontend->>Backend: Confirmation request
+    Backend->>Agent: Process confirmation
+    Agent->>MCP: Invoke place_order
+    MCP->>Backend: Place confirmed order
+    Backend->>DB: Save order
+    DB-->>Backend: Order created
+    Backend-->>Frontend: Order result
+    Frontend-->>User: Display order status
 ```
 
+The order workflow separates order preview from actual order placement. An order is not placed simply because a preview is generated.
 
+## 6. Order Confirmation and Safety
 
-\## 6. Order Confirmation and Safety
+Twiggy Genie uses an explicit order-confirmation workflow.
 
-
-
-Twiggy Genie uses an explicit confirmation workflow.
-
-
-
-1\. The user requests food.
-
-2\. The agent identifies the requested dishes and constraints.
-
-3\. The backend validates the requested items.
-
-4\. The system generates an order preview.
-
-5\. The user must explicitly confirm before placement.
-
-6\. The backend creates the order only after confirmation.
-
-
+1. The user requests food.
+2. The agent identifies the requested dishes and constraints.
+3. The backend validates the requested items.
+4. The system generates an order preview.
+5. The user explicitly confirms the order.
+6. The backend processes the confirmed order.
 
 Additional safeguards include:
 
-
-
-\- Dietary preference checks.
-
-\- Allergen restrictions.
-
-\- Jain food preference checks.
-
-\- Restaurant availability checks when adding items.
-
-\- Budget and high-value order confirmation handling.
-
-\- User-specific access controls for carts and orders.
-
-\- Restrictions on cancelling orders that are no longer eligible.
-
-\- Protection against untrusted instructions embedded in restaurant or dish data.
-
-
+- Dietary preference checks.
+- Allergen restrictions.
+- Jain food preference checks.
+- Restaurant availability validation.
+- Budget and high-value order confirmation handling.
+- User-specific access controls for carts and orders.
+- Restrictions on cancelling orders that are no longer eligible.
+- Protection against untrusted instructions embedded in restaurant or dish descriptions.
 
 The backend remains responsible for enforcing business rules. AI-generated responses do not replace backend validation.
 
+## 7. Database Design
 
+The application uses SQLAlchemy ORM.
 
-\## 7. Database Design
+- Local development uses SQLite.
+- The deployed backend uses Neon PostgreSQL.
 
-
-
-The application uses SQLite with SQLAlchemy ORM.
-
-
-
-\### Main entities
-
-
+### Main Entities
 
 | Entity | Table | Purpose |
-
 |---|---|---|
-
 | User | `users` | Stores user profile and authentication token |
-
 | Restaurant | `restaurants` | Stores restaurant information |
-
 | Dish | `dishes` | Stores menu items and food attributes |
-
 | Cart | `carts` | Stores user shopping carts |
-
-| CartItem | `cart\_items` | Stores dishes and quantities in carts |
-
+| CartItem | `cart_items` | Stores dishes and quantities in carts |
 | Order | `orders` | Stores order and confirmation information |
+| OrderItem | `order_items` | Stores items belonging to an order |
 
-| OrderItem | `order\_items` | Stores items belonging to an order |
-
-
-
-\### Entity relationships
-
-
+### Entity Relationships
 
 ```mermaid
-
 erDiagram
-
-&#x20;   User ||--o{ Cart : owns
-
-&#x20;   User ||--o{ Order : places
-
-&#x20;   Restaurant ||--o{ Dish : offers
-
-&#x20;   Cart ||--o{ CartItem : contains
-
-&#x20;   Dish ||--o{ CartItem : selected
-
-&#x20;   Cart ||--o{ Order : referenced\_by
-
-&#x20;   Order ||--o{ OrderItem : contains
-
+    User ||--o{ Cart : owns
+    User ||--o{ Order : places
+    Restaurant ||--o{ Dish : offers
+    Cart ||--o{ CartItem : contains
+    Dish ||--o{ CartItem : selected
+    Cart ||--o{ Order : referenced_by
+    Order ||--o{ OrderItem : contains
 ```
 
+### Important Relationships
 
-
-\### Important relationships
-
-
-
-\- A user can have multiple carts and orders.
-
-\- A restaurant can offer multiple dishes.
-
-\- A cart can contain multiple cart items.
-
-\- Each cart item references a dish.
-
-\- An order belongs to a user and references a cart.
-
-\- An order can contain multiple order items.
-
-
+- A user can have multiple carts and orders.
+- A restaurant can offer multiple dishes.
+- A cart can contain multiple cart items.
+- Each cart item references a dish.
+- An order belongs to a user and references a cart.
+- An order can contain multiple order items.
 
 Order items retain dish names and prices so that order details remain available independently of later menu changes.
 
-
-
-\## 8. API Design
-
-
+## 8. API Design
 
 The backend exposes REST endpoints.
 
-
-
 | Method | Endpoint | Purpose |
-
 |---|---|---|
-
 | POST | `/api/chat` | Process conversational requests |
-
-| POST | `/api/eval/token` | Obtain a user token for the application |
-
+| POST | `/api/eval/token` | Create an authenticated user token |
+| GET | `/api/restaurants/search` | Search restaurants |
+| GET | `/api/restaurants/{restaurant_id}/menu` | Retrieve restaurant menu |
+| POST | `/api/cart/add` | Add a cart item |
 | GET | `/api/cart` | Retrieve cart information |
-
-| PUT | `/api/cart/items/{dish\_id}` | Update a cart item |
-
+| PUT | `/api/cart/items/{dish_id}` | Update a cart item |
 | POST | `/api/orders/preview` | Preview an order |
-
 | POST | `/api/orders/place` | Place an order |
+| GET | `/api/orders/{order_id}` | Retrieve order information |
+| POST | `/api/orders/{order_id}/cancel` | Request order cancellation |
+| POST | `/api/orders/reject` | Reject a pending order preview |
 
-| GET | `/api/orders/{order\_id}` | Retrieve order information |
-
-| POST | `/api/orders/{order\_id}/cancel` | Request order cancellation |
-
-| POST | `/api/orders/reject` | Reject a pending order |
-
-
-
-\## 9. Configuration
-
-
+## 9. Configuration
 
 Configuration is managed through environment variables.
 
+### Backend and Agent
 
+- `GEMINI_API_KEY`
+- `GEMINI_MODEL`
+- `BACKEND_URL`
+- `MCP_URL`
+- `DATASET_DIR`
+- `DATABASE_URL` for deployed database configuration
 
-Backend and agent configuration:
+### Frontend
 
+- `VITE_API_URL`
 
+Actual credentials, API keys, and local configuration files must never be committed to the public repository.
 
-\- `GEMINI\_API\_KEY`
+## 10. Testing Strategy
 
-\- `GEMINI\_MODEL`
+The project includes automated tests covering:
 
-\- `BACKEND\_URL`
+- MCP tool schemas and execution.
+- Authentication and user isolation.
+- Dietary and allergen restrictions.
+- Closed restaurant ordering restrictions.
+- Cart quantity updates.
+- Order preview and confirmation.
+- Order rejection and cancellation.
+- High-value order confirmation.
+- Order status simulation.
+- Prompt-injection protection.
 
-\- `MCP\_URL`
+### Verified Results
 
-\- `DATASET\_DIR`
+| Verification | Result |
+|---|---|
+| Local automated test suite | 14 passed, 0 failed |
+| Live MCP connection | Passed |
+| MCP tool discovery | All 10 tools discovered |
+| Frontend public accessibility | Verified |
+| Live order cancellation | Successfully tested |
 
+The official intent evaluation dataset contains 40 intents. Some evaluation checks require manual verification against backend, menu, cart, and tool results. Response-text evaluation alone is not sufficient to establish every safety requirement.
 
+## 11. Engineering Decisions and Trade-offs
 
-Frontend configuration:
+### MCP-Based Integration
 
+MCP exposes application capabilities as reusable tools. This separates food-ordering operations from the AI model and allows compatible AI assistants to access application functionality.
 
-
-\- `VITE\_API\_URL`
-
-
-
-Actual credentials and local configuration files must not be committed to the public repository.
-
-
-
-\## 10. Testing Strategy
-
-
-
-The project includes tests covering:
-
-
-
-\- MCP tool schemas and execution.
-
-\- Authentication and user isolation.
-
-\- Dietary and allergen restrictions.
-
-\- Closed restaurant ordering restrictions.
-
-\- Cart quantity updates.
-
-\- Order preview and confirmation.
-
-\- Order rejection and cancellation.
-
-\- High-value order confirmation.
-
-\- Order status simulation.
-
-\- Prompt-injection protection.
-
-
-
-The official intent evaluation suite contains 40 intents. Complete evaluation results should be reported separately from individual component test results.
-
-
-
-\## 11. Engineering Decisions and Trade-offs
-
-
-
-\### MCP-based integration
-
-
-
-MCP exposes application capabilities as reusable tools. This separates the food-ordering operations from the AI model and makes the backend accessible through an MCP-compatible client.
-
-
-
-\### Backend-controlled validation
-
-
+### Backend-Controlled Validation
 
 Business rules are enforced by the backend rather than relying only on AI-generated decisions. This reduces the risk of invalid orders and unauthorized operations.
 
+### Database Choice
 
+SQLite provides a lightweight database for local development. Neon PostgreSQL provides managed relational database hosting for the deployed backend.
 
-\### SQLite
-
-
-
-SQLite provides a lightweight database for local development and demonstration. A production deployment may require a managed database with persistent storage.
-
-
-
-\### In-memory conversational state
-
-
+### In-Memory Conversational State
 
 Some agent-level convenience state, including the latest-order shortcut, is maintained in memory. It may not survive an agent restart. Explicit order IDs are the reliable alternative.
 
+### External AI Dependency
 
+Google Gemini provides natural-language understanding and conversational capabilities. This introduces an external API dependency, including possible quota limits and temporary service availability issues.
 
-\### External AI dependency
+### Distributed Deployment
 
+The frontend, backend, and MCP server are deployed as separate services. This allows each component to be maintained and deployed independently, but requires correct service URLs and cross-origin configuration.
 
+## 12. Current Limitations
 
-Gemini provides natural-language
+- AI conversations require a valid Gemini API key and available API quota.
+- The competition dataset must be obtained separately.
+- The latest-order shortcut in the agent is maintained in memory and resets when the agent process restarts.
+- The official 40-intent evaluation requires additional manual verification for certain checks.
+- The project is a competition prototype and has not undergone an independent production security audit.
 
+## 13. Conclusion
+
+Twiggy Genie demonstrates how natural-language AI interaction and MCP-based tool integration can be combined to build a food-ordering application.
+
+Its architecture separates conversational intelligence from application business logic. Gemini handles language understanding, MCP provides reusable tool interfaces, and the FastAPI backend enforces authentication, validation, and order-processing rules.
+
+The deployed application provides a working frontend, backend, and MCP server with ten discoverable food-ordering tools.
