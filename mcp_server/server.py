@@ -13,10 +13,12 @@ BACKEND_URL = os.getenv(
     "http://127.0.0.1:8000"
 ).rstrip("/")
 
-# Render provides PORT automatically. The fallback keeps local development
-# working on port 8001.
-MCP_HOST = os.getenv("MCP_HOST", "0.0.0.0")
-MCP_PORT = int(os.getenv("PORT", os.getenv("MCP_PORT", "8001")))
+# Render may provide PORT as an empty string during startup.
+# Use Render's PORT when it is a valid value; otherwise use MCP_PORT
+# or the local development default.
+MCP_HOST = os.getenv("MCP_HOST") or "0.0.0.0"
+PORT_VALUE = os.getenv("PORT") or os.getenv("MCP_PORT") or "8001"
+MCP_PORT = int(PORT_VALUE)
 
 mcp = FastMCP(
     "Twiggy Genie",
@@ -98,7 +100,6 @@ def search_restaurants(
         "delivery_lng": delivery_lng
     }
     params = {key: value for key, value in params.items() if value is not None}
-
     return call_backend(
         "GET", "/api/restaurants/search",
         token=user_token, params=params
