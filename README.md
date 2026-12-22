@@ -340,7 +340,7 @@ The chat API returns request-level metrics:
 - Successful Gemini request count.
 - Gemini input, output, and total token usage when available.
 - Chat request latency in milliseconds.
-- API cost is currently not calculated (`cost_usd` is null); no unverified pricing estimate is reported.
+- Estimated Gemini API cost in USD, calculated from input/output token usage using configurable standard paid-tier Gemini 3.5 Flash-Lite rates ($0.30 per million input tokens and $2.50 per million output tokens). This is an estimate, not actual billing.
 
 These metrics are maintained in memory for the current chat request.
 

@@ -2,6 +2,7 @@
 import logging
 import traceback
 import json
+import os
 import time
 
 from fastapi import HTTPException, Depends
@@ -94,10 +95,36 @@ async def chat(request: ChatRequest):
             (time.perf_counter() - started_at) * 1000,
             2
         )
-        metrics["cost_usd"] = None
-        metrics["cost_status"] = (
-            "Not calculated: model pricing has not been verified."
-        )
+        if metrics.get("usage_available"):
+            prompt_tokens = int(
+                metrics.get("gemini_prompt_tokens", 0) or 0
+            )
+            output_tokens = int(
+                metrics.get("gemini_output_tokens", 0) or 0
+            )
+
+            input_rate = float(
+                os.getenv("GEMINI_INPUT_PRICE_PER_MILLION_USD", "0.30")
+            )
+            output_rate = float(
+                os.getenv("GEMINI_OUTPUT_PRICE_PER_MILLION_USD", "2.50")
+            )
+
+            estimated_cost = (
+                prompt_tokens * input_rate
+                + output_tokens * output_rate
+            ) / 1_000_000
+
+            metrics["cost_usd"] = round(estimated_cost, 10)
+            metrics["cost_status"] = (
+                "Estimated using standard paid-tier Gemini 3.5 Flash-Lite "
+                "rates; actual billing may differ."
+            )
+        else:
+            metrics["cost_usd"] = None
+            metrics["cost_status"] = (
+                "Unavailable: Gemini token usage metadata was not returned."
+            )
 
         return {
             "success": True,
