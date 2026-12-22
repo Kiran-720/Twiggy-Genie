@@ -15,6 +15,7 @@ The system combines:
 The Model Context Protocol exposes food-ordering operations as reusable tools that MCP-compatible AI assistants can discover and invoke.
 
 **Live deployment:**
+
 - Frontend: https://twiggy-genie-ochre.vercel.app/
 - Backend: https://twiggy-genie-gji4.onrender.com
 - MCP endpoint: https://twiggy-genie-mcp-oy17.onrender.com/mcp
@@ -291,12 +292,16 @@ Configuration is managed through environment variables.
 - `MCP_URL`
 - `DATASET_DIR`
 - `DATABASE_URL` for deployed database configuration
+- `GEMINI_INPUT_PRICE_PER_MILLION_USD`
+- `GEMINI_OUTPUT_PRICE_PER_MILLION_USD`
 
 ### Frontend
 
 - `VITE_API_URL`
 
 Actual credentials, API keys, and local configuration files must never be committed to the public repository.
+
+The Gemini pricing variables configure estimated standard paid-tier token rates. The default rates for Gemini 3.5 Flash-Lite are $0.30 per million input tokens and $2.50 per million output tokens. These values are estimates and do not represent actual billing.
 
 ## 10. Testing Strategy
 
@@ -317,13 +322,20 @@ The project includes automated tests covering:
 
 | Verification | Result |
 |---|---|
-| Local automated test suite | 14 passed, 0 failed |
+| Focused local automated tests | Order confirmation, rejection, cancellation, MCP tools, and previously verified safety and authentication scenarios passed |
 | Live MCP connection | Passed |
 | MCP tool discovery | All 10 tools discovered |
 | Frontend public accessibility | Verified |
+| Live backend and chat API | Verified |
 | Live order cancellation | Successfully tested |
+| Gemini token usage metrics | Verified |
+| Estimated Gemini API cost | Verified |
 
-The official intent evaluation dataset contains 40 intents. Some evaluation checks require manual verification against backend, menu, cart, and tool results. Response-text evaluation alone is not sufficient to establish every safety requirement.
+### Official Intent Evaluation
+
+The official competition dataset contains 40 sample intents. The required M6 evaluation of at least 25 intents has not been completed.
+
+Therefore, full M6 compliance is not claimed. Some evaluation checks also require verification against actual backend, menu, cart, and tool results rather than response text alone.
 
 ## 11. Engineering Decisions and Trade-offs
 
@@ -353,10 +365,11 @@ The frontend, backend, and MCP server are deployed as separate services. This al
 
 ## 12. Current Limitations
 
+- The official M6 evaluation of at least 25 intents remains incomplete.
 - AI conversations require a valid Gemini API key and available API quota.
 - The competition dataset must be obtained separately.
-- The latest-order shortcut in the agent is maintained in memory and resets when the agent process restarts.
-- The official 40-intent evaluation requires additional manual verification for certain checks.
+- The latest-order shortcut in the agent is maintained in memory and resets when the agent process restarts. Explicit order IDs are the reliable alternative.
+- Gemini cost metrics are estimates based on configured standard paid-tier token rates and may differ from actual billing.
 - The project is a competition prototype and has not undergone an independent production security audit.
 
 ## 13. Conclusion
