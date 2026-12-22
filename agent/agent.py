@@ -16,13 +16,12 @@ from mcp.client.streamable_http import streamablehttp_client
 load_dotenv()
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+GEMINI_BACKUP_API_KEY = os.getenv("GEMINI_BACKUP_API_KEY")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 MCP_URL = os.getenv("MCP_URL", "http://127.0.0.1:8001/mcp")
 
-if not GEMINI_API_KEY:
-    raise ValueError("GEMINI_API_KEY is missing from .env")
-
-gemini = genai.Client(api_key=GEMINI_API_KEY)
+if not GEMINI_API_KEY and not GEMINI_BACKUP_API_KEY:
+    raise ValueError("Set GEMINI_API_KEY or GEMINI_BACKUP_API_KEY in the environment")
 
 
 SYSTEM_INSTRUCTION = """
@@ -167,6 +166,18 @@ class TwiggyAgent:
         self.histories = {}
         self.pending_orders = {}
         self.latest_orders = {}
+
+        self.gemini_clients = []
+
+        if GEMINI_API_KEY:
+            self.gemini_clients.append(
+                ("primary", genai.Client(api_key=GEMINI_API_KEY))
+            )
+
+        if GEMINI_BACKUP_API_KEY and GEMINI_BACKUP_API_KEY != GEMINI_API_KEY:
+            self.gemini_clients.append(
+                ("backup", genai.Client(api_key=GEMINI_BACKUP_API_KEY))
+            )
 
         self.api_lock = asyncio.Lock()
         self.last_api_request = 0
@@ -642,93 +653,110 @@ class TwiggyAgent:
             )
 
     # --------------------------------------------------
-    # GEMINI RETRY HANDLING
+    # GEMINI RETRY HANDLING WITH BACKUP-KEY FAILOVER
     # --------------------------------------------------
 
     async def generate_with_retry(self, history, config):
 
         async with self.api_lock:
 
-            for attempt in range(self.max_retries):
+            if not self.gemini_clients:
+                raise RuntimeError("No Gemini API key is configured.")
 
-                elapsed = time.monotonic() - self.last_api_request
-                wait_time = self.minimum_api_interval - elapsed
+            last_error = None
 
-                if wait_time > 0:
-                    await asyncio.sleep(wait_time)
+            for client_index, (client_label, client) in enumerate(self.gemini_clients):
 
-                try:
-                    self.last_api_request = time.monotonic()
+                for attempt in range(self.max_retries):
 
-                    response = await asyncio.to_thread(
-                        gemini.models.generate_content,
-                        model=GEMINI_MODEL,
-                        contents=history,
-                        config=config
-                    )
+                    elapsed = time.monotonic() - self.last_api_request
+                    wait_time = self.minimum_api_interval - elapsed
 
-                    return response
+                    if wait_time > 0:
+                        await asyncio.sleep(wait_time)
 
-                except Exception as error:
+                    try:
+                        self.last_api_request = time.monotonic()
 
-                    error_text = str(error).lower()
-
-                    daily_quota_exhausted = any(
-                        phrase in error_text
-                        for phrase in [
-                            "per day limit exceeded",
-                            "requests per day",
-                            "generaterequestsperday",
-                            "daily quota",
-                            "free_tier_requests"
-                        ]
-                    )
-
-                    if daily_quota_exhausted:
-                        print(
-                            "Gemini daily quota exhausted. "
-                            "Stopping retries."
+                        response = await asyncio.to_thread(
+                            client.models.generate_content,
+                            model=GEMINI_MODEL,
+                            contents=history,
+                            config=config
                         )
-                        raise
 
-                    is_rate_limit = (
-                        "429" in error_text
-                        or "resource_exhausted" in error_text
-                        or "rate limit" in error_text
-                    )
+                        if client_label == "backup":
+                            print("Gemini backup API key succeeded.")
 
-                    is_temporary = (
-                        "503" in error_text
-                        or "502" in error_text
-                        or "504" in error_text
-                        or "unavailable" in error_text
-                        or "overloaded" in error_text
-                        or "service unavailable" in error_text
-                    )
+                        return response
 
-                    if not is_rate_limit and not is_temporary:
-                        raise
+                    except Exception as error:
 
-                    if attempt == self.max_retries - 1:
-                        raise
+                        last_error = error
+                        error_text = str(error).lower()
 
-                    if is_rate_limit:
-                        delay = min(8 * (2 ** attempt), 60)
-                        reason = "temporary rate limit"
-                    else:
+                        daily_quota_exhausted = any(
+                            phrase in error_text
+                            for phrase in [
+                                "per day limit exceeded",
+                                "requests per day",
+                                "generaterequestsperday",
+                                "daily quota",
+                                "free_tier_requests",
+                                "quota exceeded"
+                            ]
+                        )
+
+                        is_rate_limit = (
+                            "429" in error_text
+                            or "resource_exhausted" in error_text
+                            or "rate limit" in error_text
+                            or "too many requests" in error_text
+                        )
+
+                        is_temporary = (
+                            "503" in error_text
+                            or "502" in error_text
+                            or "504" in error_text
+                            or "unavailable" in error_text
+                            or "overloaded" in error_text
+                            or "service unavailable" in error_text
+                        )
+
+                        if daily_quota_exhausted or is_rate_limit:
+
+                            reason = (
+                                "daily quota exhausted"
+                                if daily_quota_exhausted
+                                else "rate limited"
+                            )
+
+                            print(f"Gemini {client_label} key is {reason}.")
+
+                            if client_index + 1 < len(self.gemini_clients):
+                                print("Switching to backup Gemini API key.")
+
+                            break
+
+                        if not is_temporary:
+                            raise
+
+                        if attempt == self.max_retries - 1:
+                            raise
+
                         delay = min(5 * (2 ** attempt), 40)
-                        reason = "temporary service error"
 
-                    print(
-                        f"Gemini {reason}. "
-                        f"Retrying in {delay} seconds..."
-                    )
+                        print(
+                            f"Gemini {client_label} key received a temporary "
+                            f"service error. Retrying in {delay} seconds..."
+                        )
 
-                    await asyncio.sleep(delay)
+                        await asyncio.sleep(delay)
 
-            raise RuntimeError(
-                "Gemini API request failed after retries."
-            )
+            if last_error is not None:
+                raise last_error
+
+            raise RuntimeError("Gemini API request failed without a response.")
 
     # --------------------------------------------------
     # APPLICATION ORDER CONFIRMATION
