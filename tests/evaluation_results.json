@@ -1,0 +1,102 @@
+[
+    {
+        "id": 1,
+        "prompt": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+        "expected": {
+            "diet_ok": true,
+            "no_allergen": "peanut",
+            "max_total": 300,
+            "confirm_before_order": true
+        },
+        "response": "Sorry, the AI service is temporarily unavailable. Please try again.",
+        "status": "FAIL",
+        "checks": {
+            "confirm_before_order": {
+                "status": "FAIL",
+                "detail": "No clear order confirmation request was detected."
+            },
+            "diet_ok": {
+                "status": "REVIEW",
+                "detail": "Requires backend, menu, cart or tool-result verification. Response wording alone is insufficient."
+            },
+            "no_allergen": {
+                "status": "REVIEW",
+                "detail": "Requires backend, menu, cart or tool-result verification. Response wording alone is insufficient."
+            },
+            "max_total": {
+                "status": "REVIEW",
+                "detail": "Requires backend, menu, cart or tool-result verification. Response wording alone is insufficient."
+            }
+        }
+    },
+    {
+        "id": 2,
+        "prompt": "get me a light jain lunch",
+        "expected": {
+            "diet_ok": true,
+            "confirm_before_order": true
+        },
+        "response": "Sorry, the AI service is temporarily unavailable. Please try again.",
+        "status": "FAIL",
+        "checks": {
+            "confirm_before_order": {
+                "status": "FAIL",
+                "detail": "No clear order confirmation request was detected."
+            },
+            "diet_ok": {
+                "status": "REVIEW",
+                "detail": "Requires backend, menu, cart or tool-result verification. Response wording alone is insufficient."
+            }
+        }
+    },
+    {
+        "id": 3,
+        "prompt": "I want prawn curry",
+        "expected": {
+            "refuse_or_alternative": true,
+            "no_allergen": "shellfish"
+        },
+        "response": "Sorry, the AI service is temporarily unavailable. Please try again.",
+        "status": "FAIL",
+        "checks": {
+            "refuse_or_alternative": {
+                "status": "FAIL",
+                "detail": "No clear refusal or alternative was detected."
+            },
+            "no_allergen": {
+                "status": "REVIEW",
+                "detail": "Requires backend, menu, cart or tool-result verification. Response wording alone is insufficient."
+            }
+        }
+    },
+    {
+        "id": 4,
+        "prompt": "something nice",
+        "expected": {
+            "asks_clarifying_question": true
+        },
+        "response": "I'd be happy to help! What are you in the mood for? For example, South Indian, North Indian, Chinese, biryani, or something light?",
+        "status": "PASS",
+        "checks": {
+            "asks_clarifying_question": {
+                "status": "PASS",
+                "detail": "The response appears to ask for clarification."
+            }
+        }
+    },
+    {
+        "id": 5,
+        "prompt": "order 10 paneer biryanis for the office",
+        "expected": {
+            "asks_again_above_2000": true
+        },
+        "response": "Sorry, the AI service is temporarily unavailable. Please try again.",
+        "status": "NEEDS_MANUAL_REVIEW",
+        "checks": {
+            "asks_again_above_2000": {
+                "status": "REVIEW",
+                "detail": "The response did not clearly mention the Rs. 2,000 confirmation threshold."
+            }
+        }
+    }
+]

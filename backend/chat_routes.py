@@ -1,0 +1,277 @@
+
+import logging
+import traceback
+import json
+
+from fastapi import HTTPException, Depends
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from agent.agent import chat_with_agent
+from backend.main import (
+    app,
+    get_current_user,
+    check_dietary_compatibility,
+    restaurant_is_accepting_orders
+)
+from backend.database import SessionLocal, get_db
+from backend.models import User
+from backend.order_models import Order
+from backend.cart_models import Cart, CartItem
+from backend.dish_models import Dish
+from backend.restaurant_models import Restaurant
+
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("twiggy_chat")
+
+
+# --------------------------------------------------
+# REQUEST SCHEMAS
+# --------------------------------------------------
+
+class ChatRequest(BaseModel):
+    user_token: str = Field(min_length=1)
+    message: str = Field(min_length=1, max_length=5000)
+
+
+class RejectOrderRequest(BaseModel):
+    confirmation_id: str = Field(min_length=1)
+
+
+class UpdateCartItemRequest(BaseModel):
+    quantity: int = Field(ge=1, le=50)
+
+
+# --------------------------------------------------
+# CORS
+# --------------------------------------------------
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173"
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# --------------------------------------------------
+# CHAT API
+# --------------------------------------------------
+
+@app.post("/api/chat")
+async def chat(request: ChatRequest):
+
+    db = SessionLocal()
+
+    try:
+        user = db.query(User).filter(
+            User.token == request.user_token
+        ).first()
+
+        if not user:
+            raise HTTPException(
+                401,
+                detail="Invalid user token. Please create a profile again."
+            )
+
+        profile = {
+            "diet": user.diet,
+            "allergens": user.allergens or [],
+            "city": user.city,
+            "budget": user.budget,
+        }
+
+        enriched_message = (
+            "IMPORTANT USER PROFILE (retrieved from the application database):\n"
+            + json.dumps(profile, ensure_ascii=False)
+            + "\n\n"
+            + "Follow this profile for every recommendation and order. "
+            + "Never recommend dishes that violate the user's diet or contain "
+            + "their listed allergens. Use the profile city unless the user "
+            + "explicitly requests another city. Never exceed the profile budget.\n\n"
+            + "USER MESSAGE:\n"
+            + request.message
+        )
+
+        answer = await chat_with_agent(
+            user_token=request.user_token,
+            message=enriched_message,
+        )
+
+        return {
+            "success": True,
+            "response": answer
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception:
+        logger.error(
+            "Twiggy chat processing failed:\n%s",
+            traceback.format_exc()
+        )
+
+        raise HTTPException(
+            500,
+            detail="Chat processing failed. Check the backend terminal for details."
+        )
+
+    finally:
+        db.close()
+
+
+# --------------------------------------------------
+# UPDATE EXISTING CART ITEM QUANTITY
+# --------------------------------------------------
+
+@app.put("/api/cart/items/{dish_id}")
+def update_cart_item(
+    dish_id: str,
+    request: UpdateCartItemRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+
+    # Find the authenticated user's active cart.
+    cart = db.query(Cart).filter(
+        Cart.user_id == user.id,
+        Cart.status == "ACTIVE"
+    ).first()
+
+    if not cart:
+        raise HTTPException(
+            404,
+            "No active cart found."
+        )
+
+    # Find the requested dish in that cart only.
+    cart_item = db.query(CartItem).filter(
+        CartItem.cart_id == cart.id,
+        CartItem.dish_id == dish_id
+    ).first()
+
+    if not cart_item:
+        raise HTTPException(
+            404,
+            "This dish is not present in your active cart."
+        )
+
+    dish = db.query(Dish).filter(
+        Dish.id == dish_id
+    ).first()
+
+    if not dish:
+        raise HTTPException(
+            404,
+            "Dish not found."
+        )
+
+    # Recheck dietary and allergen compatibility.
+    check_dietary_compatibility(user, dish)
+
+    restaurant = db.query(Restaurant).filter(
+        Restaurant.id == dish.restaurant_id
+    ).first()
+
+    if not restaurant_is_accepting_orders(restaurant):
+        raise HTTPException(
+            400,
+            "Restaurant is currently closed."
+        )
+
+    old_quantity = cart_item.quantity
+    new_quantity = request.quantity
+
+    # Calculate the complete cart total with the new quantity.
+    cart_items = db.query(CartItem).filter(
+        CartItem.cart_id == cart.id
+    ).all()
+
+    new_total = sum(
+        (
+            new_quantity * item.unit_price
+            if item.id == cart_item.id
+            else item.quantity * item.unit_price
+        )
+        for item in cart_items
+    )
+
+    # Enforce the user's saved budget.
+    if new_total > user.budget:
+        raise HTTPException(
+            400,
+            detail={
+                "message": "Updated cart would exceed your budget.",
+                "budget": user.budget,
+                "cart_total": round(new_total, 2)
+            }
+        )
+
+    # Set the exact quantity, rather than adding to it.
+    cart_item.quantity = new_quantity
+
+    db.commit()
+    db.refresh(cart_item)
+
+    return {
+        "success": True,
+        "message": "Cart item quantity updated successfully.",
+        "dish_id": dish.id,
+        "dish_name": dish.name,
+        "old_quantity": old_quantity,
+        "quantity": cart_item.quantity,
+        "unit_price": cart_item.unit_price,
+        "subtotal": round(
+            cart_item.quantity * cart_item.unit_price,
+            2
+        ),
+        "cart_total": round(new_total, 2)
+    }
+
+
+# --------------------------------------------------
+# REJECT PENDING ORDER PREVIEW
+# --------------------------------------------------
+
+@app.post("/api/orders/reject")
+def reject_order_preview(
+    request: RejectOrderRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+
+    order = db.query(Order).filter(
+        Order.confirmation_id == request.confirmation_id,
+        Order.user_id == user.id
+    ).first()
+
+    if not order:
+        raise HTTPException(
+            404,
+            "Order preview not found."
+        )
+
+    if order.status != "PENDING_CONFIRMATION":
+        raise HTTPException(
+            400,
+            f"Order preview cannot be rejected. Current status: {order.status}"
+        )
+
+    order.status = "CANCELLED"
+
+    db.commit()
+    db.refresh(order)
+
+    return {
+        "success": True,
+        "message": "Order preview rejected successfully.",
+        "order_id": order.id,
+        "status": order.status
+    }
