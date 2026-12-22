@@ -1,4 +1,3 @@
-
 import os
 from pathlib import Path
 
@@ -14,6 +13,11 @@ BACKEND_URL = os.getenv(
     "http://127.0.0.1:8000"
 ).rstrip("/")
 
+# Render provides PORT automatically. The fallback keeps local development
+# working on port 8001.
+MCP_HOST = os.getenv("MCP_HOST", "0.0.0.0")
+MCP_PORT = int(os.getenv("PORT", os.getenv("MCP_PORT", "8001")))
+
 mcp = FastMCP(
     "Twiggy Genie",
     instructions=(
@@ -28,8 +32,8 @@ mcp = FastMCP(
         "Use update_cart_item to SET an existing dish quantity to an exact value. "
         "Use add_to_cart only when adding new items or additional quantities."
     ),
-    host="127.0.0.1",
-    port=8001
+    host=MCP_HOST,
+    port=MCP_PORT
 )
 
 
@@ -190,5 +194,5 @@ def cancel_order(user_token: str, order_id: int):
 if __name__ == "__main__":
     print("Starting Twiggy Genie MCP Server...")
     print(f"Backend URL: {BACKEND_URL}")
-    print("MCP endpoint: http://127.0.0.1:8001/mcp")
+    print(f"MCP listening on {MCP_HOST}:{MCP_PORT}")
     mcp.run(transport="streamable-http")
