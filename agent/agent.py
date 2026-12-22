@@ -490,14 +490,30 @@ class TwiggyAgent:
                 )
             ):
                 error_message = (
-                    data.get("error", "The backend rejected the request.")
+                    data.get("error")
+                    or data.get("detail")
+                    or data.get("message")
+                    or str(data)
                     if isinstance(data, dict)
                     else str(data)
                 )
 
+                normalized_error = str(error_message).lower()
+
+                if "delivered" in normalized_error:
+                    return (
+                        f"Sorry, order **#{order_id}** has already been "
+                        "delivered. Delivered orders cannot be cancelled."
+                    )
+
+                if "cancelled" in normalized_error:
+                    return (
+                        f"Order **#{order_id}** has already been cancelled."
+                    )
+
                 return (
-                    f"I couldn't cancel order #{order_id}. "
-                    f"Backend response: {error_message}"
+                    f"Sorry, I couldn't cancel order **#{order_id}**. "
+                    "Please check the order status and try again if eligible."
                 )
 
             if not isinstance(data, dict):
@@ -517,16 +533,18 @@ class TwiggyAgent:
                     "successfully. Your order status is **CANCELLED**."
                 )
 
-            backend_message = (
-                data.get("message")
-                or data.get("detail")
-                or data.get("error")
-                or f"The current order status is {status or 'unknown'}."
-            )
+            if status == "DELIVERED":
+                return (
+                    f"Sorry, order **#{order_id}** has already been "
+                    "delivered. Delivered orders cannot be cancelled."
+                )
+
+            if status == "CANCELLED":
+                return f"Order **#{order_id}** has already been cancelled."
 
             return (
-                f"I couldn't cancel order **#{order_id}**. "
-                f"{backend_message}"
+                f"Sorry, I couldn't cancel order **#{order_id}**. "
+                "Please check the order status and try again if eligible."
             )
 
         except Exception as error:
