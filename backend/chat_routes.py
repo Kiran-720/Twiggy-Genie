@@ -2,12 +2,13 @@
 import logging
 import traceback
 import json
+import time
 
 from fastapi import HTTPException, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agent.agent import chat_with_agent
+from agent.agent import chat_with_agent, get_chat_metrics
 from backend.main import (
     app,
     get_current_user,
@@ -50,6 +51,7 @@ class UpdateCartItemRequest(BaseModel):
 @app.post("/api/chat")
 async def chat(request: ChatRequest):
 
+    started_at = time.perf_counter()
     db = SessionLocal()
 
     try:
@@ -87,9 +89,20 @@ async def chat(request: ChatRequest):
             message=enriched_message,
         )
 
+        metrics = get_chat_metrics(request.user_token)
+        metrics["latency_ms"] = round(
+            (time.perf_counter() - started_at) * 1000,
+            2
+        )
+        metrics["cost_usd"] = None
+        metrics["cost_status"] = (
+            "Not calculated: model pricing has not been verified."
+        )
+
         return {
             "success": True,
-            "response": answer
+            "response": answer,
+            "metrics": metrics
         }
 
     except HTTPException:

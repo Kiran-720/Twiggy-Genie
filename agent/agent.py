@@ -177,6 +177,7 @@ class TwiggyAgent:
         self.histories = {}
         self.pending_orders = {}
         self.latest_orders = {}
+        self.request_metrics = {}
 
         self.gemini_clients = []
 
@@ -196,6 +197,17 @@ class TwiggyAgent:
         self.max_iterations = 12
         self.minimum_api_interval = 5
         self.max_retries = 4
+
+    def get_metrics(self, user_token):
+        return dict(self.request_metrics.get(user_token, {}))
+
+    async def call_tool(self, user_token, session, tool_name, arguments):
+        metrics = self.request_metrics.setdefault(user_token, {})
+        metrics["tool_calls"] = metrics.get("tool_calls", 0) + 1
+        return await session.call_tool(
+            tool_name,
+            arguments=arguments
+        )
 
     # --------------------------------------------------
     # HISTORY
@@ -481,7 +493,7 @@ class TwiggyAgent:
             )
 
         try:
-            result = await session.call_tool(
+            result = await self.call_tool(user_token, session,
                 "cancel_order",
                 arguments={
                     "user_token": user_token,
@@ -633,7 +645,7 @@ class TwiggyAgent:
 
     async def reject_pending_preview(self, session, user_token, pending):
         try:
-            result = await session.call_tool(
+            result = await self.call_tool(user_token, session,
                 "reject_order",
                 arguments={
                     "user_token": user_token,
@@ -685,7 +697,7 @@ class TwiggyAgent:
     # GEMINI RETRY HANDLING WITH BACKUP-KEY FAILOVER
     # --------------------------------------------------
 
-    async def generate_with_retry(self, history, config):
+    async def generate_with_retry(self, user_token, history, config):
 
         async with self.api_lock:
 
@@ -712,6 +724,42 @@ class TwiggyAgent:
                             model=GEMINI_MODEL,
                             contents=history,
                             config=config
+                        )
+
+                        usage = getattr(response, "usage_metadata", None)
+                        metrics = self.request_metrics.setdefault(
+                            user_token, {}
+                        )
+
+                        if usage is not None:
+                            prompt_tokens = getattr(
+                                usage, "prompt_token_count", 0
+                            ) or 0
+                            output_tokens = getattr(
+                                usage, "candidates_token_count", 0
+                            ) or 0
+                            total_tokens = getattr(
+                                usage, "total_token_count", 0
+                            ) or 0
+
+                            metrics["gemini_prompt_tokens"] = (
+                                metrics.get("gemini_prompt_tokens", 0)
+                                + int(prompt_tokens)
+                            )
+                            metrics["gemini_output_tokens"] = (
+                                metrics.get("gemini_output_tokens", 0)
+                                + int(output_tokens)
+                            )
+                            metrics["gemini_total_tokens"] = (
+                                metrics.get("gemini_total_tokens", 0)
+                                + int(total_tokens)
+                            )
+                            metrics["usage_available"] = True
+                        else:
+                            metrics.setdefault("usage_available", False)
+
+                        metrics["gemini_requests"] = (
+                            metrics.get("gemini_requests", 0) + 1
                         )
 
                         if client_label == "backup":
@@ -821,7 +869,7 @@ class TwiggyAgent:
             )
 
         try:
-            result = await session.call_tool(
+            result = await self.call_tool(user_token, session,
                 "place_order",
                 arguments={
                     "user_token": user_token,
@@ -887,6 +935,15 @@ class TwiggyAgent:
                 "Authentication required. "
                 "Please provide a valid user token."
             )
+
+        self.request_metrics[user_token] = {
+            "tool_calls": 0,
+            "gemini_requests": 0,
+            "gemini_prompt_tokens": 0,
+            "gemini_output_tokens": 0,
+            "gemini_total_tokens": 0,
+            "usage_available": False
+        }
 
         history = self.get_history(user_token)
 
@@ -982,6 +1039,7 @@ class TwiggyAgent:
 
                     try:
                         response = await self.generate_with_retry(
+                            user_token,
                             history,
                             config
                         )
@@ -1121,7 +1179,7 @@ class TwiggyAgent:
                             continue
 
                         try:
-                            tool_result = await session.call_tool(
+                            tool_result = await self.call_tool(user_token, session,
                                 tool_name,
                                 arguments=arguments
                             )
@@ -1189,6 +1247,10 @@ twiggy_agent = TwiggyAgent()
 
 async def chat_with_agent(user_token, message):
     return await twiggy_agent.chat(user_token, message)
+
+
+def get_chat_metrics(user_token):
+    return twiggy_agent.get_metrics(user_token)
 
 
 async def main():
