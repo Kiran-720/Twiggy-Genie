@@ -5,6 +5,8 @@ import math
 import secrets
 
 from fastapi import FastAPI, Depends, HTTPException
+import os
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -29,6 +31,27 @@ app = FastAPI(
     title="Twiggy Genie API",
     description="Food ordering API powered by the official Twiggy dataset",
     version="3.0.0"
+)
+
+# --------------------------------------------------
+# CORS CONFIGURATION
+# --------------------------------------------------
+
+allowed_origins = [
+    origin.strip()
+    for origin in os.getenv(
+        "CORS_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173"
+    ).split(",")
+    if origin.strip()
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 bearer_scheme = HTTPBearer(auto_error=False)

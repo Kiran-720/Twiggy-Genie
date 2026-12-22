@@ -1,3 +1,4 @@
+
 import json
 import os
 from pathlib import Path
@@ -11,7 +12,7 @@ from backend import dish_models
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-load_dotenv(BASE_DIR / ".env")
+load_dotenv(BASE_DIR / ".env", override=True)
 
 DATASET_DIR = Path(
     os.getenv("DATASET_DIR", str(BASE_DIR / "data"))
@@ -23,9 +24,7 @@ def load_json(filename):
 
     if not file_path.exists():
         raise FileNotFoundError(
-            f"Dataset file not found: {file_path}\n"
-            "Set DATASET_DIR in your .env file to the folder "
-            "containing restaurants.json and dishes.json."
+            f"Dataset file not found: {file_path}"
         )
 
     with open(file_path, "r", encoding="utf-8") as file:
@@ -33,8 +32,8 @@ def load_json(filename):
 
 
 def import_dataset():
-    print("Loading Twiggy Genie dataset...")
-    print(f"Dataset location: {DATASET_DIR}")
+    print("Loading Twiggy Genie dataset...", flush=True)
+    print(f"Dataset location: {DATASET_DIR}", flush=True)
 
     restaurants_data = load_json("restaurants.json")
     dishes_data = load_json("dishes.json")
@@ -45,27 +44,35 @@ def import_dataset():
     if isinstance(dishes_data, dict):
         dishes_data = dishes_data.get("dishes", [])
 
-    print(f"Restaurants found: {len(restaurants_data)}")
-    print(f"Dishes found: {len(dishes_data)}")
+    print(f"Restaurants found: {len(restaurants_data)}", flush=True)
+    print(f"Dishes found: {len(dishes_data)}", flush=True)
 
     if len(restaurants_data) != 120:
-        raise ValueError("Expected 120 restaurants. Check the dataset.")
+        raise ValueError("Expected 120 restaurants.")
 
     if len(dishes_data) != 3000:
-        raise ValueError("Expected 3000 dishes. Check the dataset.")
+        raise ValueError("Expected 3000 dishes.")
 
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
 
     try:
-        for item in restaurants_data:
-            restaurant = db.query(
+        # Import restaurants
+        existing_restaurants = {
+            r.id: r
+            for r in db.query(
                 restaurant_models.Restaurant
-            ).filter_by(id=str(item["id"])).first()
+            ).all()
+        }
+
+        for item in restaurants_data:
+            restaurant_id = str(item["id"])
+
+            restaurant = existing_restaurants.get(restaurant_id)
 
             if restaurant is None:
                 restaurant = restaurant_models.Restaurant(
-                    id=str(item["id"])
+                    id=restaurant_id
                 )
                 db.add(restaurant)
 
@@ -81,16 +88,18 @@ def import_dataset():
             restaurant.price_band = int(item.get("price_band", 1))
 
         db.commit()
-        print("Restaurant import completed!")
+        print("Restaurant import completed!", flush=True)
 
-        for item in dishes_data:
-            dish = db.query(
-                dish_models.Dish
-            ).filter_by(id=str(item["id"])).first()
+        # Load existing dishes only once
+        existing_dishes = {
+            d.id: d
+            for d in db.query(dish_models.Dish).all()
+        }
 
-            if dish is None:
-                dish = dish_models.Dish(id=str(item["id"]))
-                db.add(dish)
+        new_dishes = []
+
+        for index, item in enumerate(dishes_data, start=1):
+            dish_id = str(item["id"])
 
             allergens = item.get("allergens", [])
 
@@ -101,18 +110,29 @@ def import_dataset():
                     if value.strip()
                 ]
 
+            dish = existing_dishes.get(dish_id)
+
+            if dish is None:
+                dish = dish_models.Dish(id=dish_id)
+                new_dishes.append(dish)
+
             dish.restaurant_id = str(item["restaurant_id"])
             dish.name = item["name"]
             dish.veg_type = item["veg_type"].lower()
-            dish.jain_friendly = bool(item.get("jain_friendly", False))
+            dish.jain_friendly = bool(
+                item.get("jain_friendly", False)
+            )
             dish.spice_level = int(item.get("spice_level", 1))
             dish.allergens = allergens
             dish.price = float(item["price"])
             dish.prep_minutes = int(item.get("prep_minutes", 0))
             dish.rating = float(item.get("rating", 0))
 
+            if index % 500 == 0:
+                print(f"Processed {index}/3000 dishes...", flush=True)
+
+        db.add_all(new_dishes)
         db.commit()
-        print("Dish import completed!")
 
         restaurant_count = db.query(
             restaurant_models.Restaurant
@@ -122,10 +142,10 @@ def import_dataset():
             dish_models.Dish
         ).count()
 
-        print("\n========== IMPORT SUMMARY ==========")
-        print(f"Restaurants in database: {restaurant_count}")
-        print(f"Dishes in database: {dish_count}")
-        print("====================================")
+        print("\n========== IMPORT SUMMARY ==========", flush=True)
+        print(f"Restaurants in database: {restaurant_count}", flush=True)
+        print(f"Dishes in database: {dish_count}", flush=True)
+        print("====================================", flush=True)
 
     except Exception:
         db.rollback()
